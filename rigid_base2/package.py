@@ -29,9 +29,7 @@ def main():
         for name in ['report.html','comparison.png','displacement.png']:z.write(out/'analysis'/name,'analysis/'+name)
     with zipfile.ZipFile(dest/'rigid-arm-step.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:z.write(out/'rigid-arm.step','rigid-arm.step');z.write(ROOT/'rigid_base2/README.md','README.md')
     web=ROOT/'site/dist';shutil.copyfile(ROOT/'rigid_base2/viewer.html',web/'rigid-base2.html');shutil.copyfile(ROOT/'rigid_base/viewer.css',web/'rigid-base2.css')
-    js=(ROOT/'rigid_base/viewer.js').read_text().replace("'downloads/rigid-base/", "'downloads/rigid-base2/")
-    js=js.replace("m.userData.printed?'downloads/rigid-base2/STL/'+m.name+'.stl.gz':undefined", "m.userData.printed?cfg.print_urls[m.name]:undefined")
-    (web/'rigid-base2.js').write_text(js)
+    shutil.copyfile(ROOT/'rigid_base/viewer.js',web/'rigid-base2.js')
     for n in ['index.html','base-test.html','variants/z-1x/index.html','variants/z-2x/index.html']:
         path=web/n
         if not path.exists():continue

@@ -6,6 +6,10 @@ Parametric theta / Z / radial arm with four modules covering a **100 × 100 mm P
 
 A separate [Rigid base tab](https://modular-flying-probe-arm.seveibar.chatgpt.site/rigid-base.html) retains the internal-gear drive with a **module-1 264T/12T gear pair (22:1)**, 296 mm ring and supported pinion. The full-radius Z-support flange is 6 mm thick. A removable, deeply perforated front frame bolts to four holes on each side of the Z support; both previous brace pairs and the rear deck extensions are removed. A centered front strut connects the frame to the support flange, and a centered rear strut joins the Z support’s back face to the rotating deck. The side struts are removed; both strut feet reach the deck edge. The ring/deck screw pattern is indexed 30° to clear their outboard mounts. Both actuator modules share one color; custom arm parts retain distinct viewer/STEP colors. All 26 prints fit the H2S dimensional envelope. This is a single-arm prototype; physical vibration, stiffness, backlash and accuracy remain unmeasured. The original main assembly and standalone base remain available. See [design, hardware, rebuild instructions and validation scope](rigid_base/README.md).
 
+## Rigid Base 3
+
+The [compact assembly](https://modular-flying-probe-arm.seveibar.chatgpt.site/rigid-base3.html) has a 244 mm internal ring and a 244 mm rotating deck. Each prints flat in one piece on its own Bambu Lab P2S plate, with 6 mm per edge. A 216-tooth ring and 12-tooth pinion give an 18:1 reduction. See the [print guide and rebuild instructions](rigid_base3/README.md).
+
 ## Printed-leadscrew actuators
 
 The actuator geometry is pinned to [rack-actuator revision 24](https://github.com/tscircuit/rack-actuator/commit/cc86a8e20de12db4f5eda797278d3ff07537a772), source commit `cc86a8e20de12db4f5eda797278d3ff07537a772`. The unchanged upstream source lives in `upstream/leadscrew-grid31`; the arm adapters are `leadscrew_actuator.py` and `direct_mount.py`. This incorporates the current 31 mm mounting grid, short M3 mounting inserts, retained bearing axles and nut-clamped printed screws.

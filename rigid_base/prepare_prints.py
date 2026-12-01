@@ -4,8 +4,8 @@ import trimesh
 from .model import ROOT,build,parameters
 import cadquery as cq
 
-def main():
-    out=ROOT/'output/rigid-base';manifest=json.loads((out/'print-manifest.json').read_text())
+def main(p=None,out=None,assembly=None):
+    out=out or ROOT/'output/rigid-base';manifest=json.loads((out/'print-manifest.json').read_text())
     for row in manifest:
         path=out/row['file'];mesh=trimesh.load_mesh(path);shift=-float(mesh.bounds[0,2])
         if abs(shift)>1e-6:
@@ -15,8 +15,8 @@ def main():
             # Only fill small holes whose complete added faces lie on the CAD skin.
             assert row['name']=='Rigid_rotating_deck',row['name']
             before=len(mesh.faces);assert mesh.fill_holes() and 0<len(mesh.faces)-before<=8
-            parts,_=build();cad=next(a['shape'] for a in parts if a['name']==row['name'])
-            cad=cad.rotate((0,0,0),(1,0,0),180).translate((0,0,parameters()['deck_top_mm']))
+            parts,_=assembly or build();cad=next(a['shape'] for a in parts if a['name']==row['name'])
+            cad=cad.rotate((0,0,0),(1,0,0),180).translate((0,0,(p or parameters())['deck_top_mm']))
             repairs=[]
             for face in mesh.faces[before:]:
                 points=mesh.vertices[face];assert points[:,2].max()-points[:,2].min()<1e-5

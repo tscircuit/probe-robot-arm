@@ -1,0 +1,16 @@
+{
+  "ring_teeth": 216,
+  "ring_outer_radius_mm": 122,
+  "ring_bolt_radius_mm": 114,
+  "deck_radius_mm": 122,
+  "base_size_mm": 244,
+  "stand_leg_pitch_mm": 198,
+  "support_mounts_mm": [
+    [-60, -72], [0, 112], [60, -72],
+    [78, -44], [110, -15], [84, 74],
+    [-78, -44], [-110, -15], [-84, 74]
+  ],
+  "strut_bolt_radius_mm": 112,
+  "cage_flange_overhang_mm": 3,
+  "cage_only": true
+}

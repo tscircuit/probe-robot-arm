@@ -169,7 +169,8 @@ def build(p=None):
     for i,(x,y) in enumerate(motor_holes):add(f'M3x20_motor_face_{i}',cyl(1.45,20,(x,y,-5)).fuse(cyl(2.75,3,(x,y,15))),reference=True)
     stand=core.plate(p['base_size_mm'],p['base_size_mm'],8,-88)
     # Rounded windows preserve the full perimeter, diagonal leg paths and gussets.
-    stand_windows=box(272,272,10,(0,0,-84))
+    stand_opening=p['base_size_mm']-40
+    stand_windows=box(stand_opening,stand_opening,10,(0,0,-84))
     for angle in [45,135]:stand_windows=stand_windows.cut(box(460,28,12,(0,0,-84)).rotate((0,0,0),(0,0,1),angle))
     for x,y in feet:
         stand_windows=stand_windows.cut(box(65,30,12,(x+(-17.5 if x>0 else 17.5),y,-84)),box(30,65,12,(x,y+(-17.5 if y>0 else 17.5),-84)))
@@ -211,11 +212,15 @@ def build(p=None):
         add(f'M3x40_ring_{i}',head.fuse(cyl(1.45,40,(x,y,24))),'rotor',reference=True)
         add(f'M3_ring_washer_{i}',annulus(3.5,1.6,.5,dt).translate((x,y,0)),'rotor',reference=True)
         add(f'M3_ring_nut_{i}',core.hexagon(5.5,2.4,x,y,dt+.5).cut(cyl(1.5,4,(x,y,dt))),'rotor',reference=True)
-    add('Boxed_Z_support',support(p,lay),'rotor',True,'#6d849c',context=True)
-    add('Front_Z_frame',frame_struts.frame_finish(front_frame.frame(p,lay),p,lay),'rotor',True,'#829982',context=True)
-    for side in ['front','rear']:add('Center_'+side+'_strut',frame_struts.strut(p,lay,side),'rotor',True,context=True)
-    for name,shape in frame_struts.hardware(p,lay):add(name,shape,'rotor',reference=True,context=True)
-    for name,shape in front_frame.hardware(p,lay):add(name,shape,'rotor',reference=True,context=True)
+    if p.get('cage_only'):
+        insert=annulus(3,2,6,dt-6.3).translate((0,-p['strut_bolt_radius_mm'],0))
+        add('M4_rear_strut_deck_insert',insert,'rotor',reference=True,context=True)
+    else:
+        add('Boxed_Z_support',support(p,lay),'rotor',True,'#6d849c',context=True)
+        add('Front_Z_frame',frame_struts.frame_finish(front_frame.frame(p,lay),p,lay),'rotor',True,'#829982',context=True)
+        for side in ['front','rear']:add('Center_'+side+'_strut',frame_struts.strut(p,lay,side),'rotor',True,context=True)
+        for name,shape in frame_struts.hardware(p,lay):add(name,shape,'rotor',reference=True,context=True)
+        for name,shape in front_frame.hardware(p,lay):add(name,shape,'rotor',reference=True,context=True)
     for i,(x,y) in enumerate(p['support_mounts_mm']):
         add(f'M4_deck_insert_{i}',annulus(3,2,6,dt-6.3).translate((x,y,0)),'rotor',reference=True)
         seat=19 if i in [3,6] else p['support_foot_thickness_mm']+(8 if i==1 else 0)
@@ -227,7 +232,7 @@ def build(p=None):
     palette={'Center_front_strut':'#e99039','Center_rear_strut':'#9365c5',
              'Front_Z_frame':'#73aa87','Boxed_Z_support':'#577eae',
              'Rigid_rotating_deck':'#4eaaa5','Rigid_fixed_base':'#748393',
-             'Internal_264T_ring':'#e0b448','Braced_test_stand':'#465b71'}
+             f"Internal_{p['ring_teeth']}T_ring":'#e0b448','Braced_test_stand':'#465b71'}
     actuator_colors={'Z_':'#819dab','R_':'#c98272'}
     used=set(palette.values())|set(actuator_colors.values())
     for a in parts:
@@ -247,7 +252,7 @@ def build(p=None):
     (cache/'info.json').write_text(json.dumps(info));(cache/'complete').write_text('1')
     return parts,info
 
-def export(parts,info,out):
+def export(parts,info,out,p=None):
     out.mkdir(parents=True,exist_ok=True);stl=out/'STL';stl.mkdir(exist_ok=True);mesh=[];manifest=[]
     native={}
     for axis,key in [('Z','z_actuator'),('R','r_actuator')]:
@@ -271,7 +276,7 @@ def export(parts,info,out):
     assy.save(str(out/'rigid-arm.step'))
     (out/'mesh.json').write_text(json.dumps(mesh,separators=(',',':')))
     (out/'print-manifest.json').write_text(json.dumps(manifest,indent=2))
-    (out/'config.json').write_text(json.dumps(parameters()|{k:v for k,v in info.items() if k not in ['arm_parameters','arm_layout','roller_parameters','linear_contacts']},indent=2))
+    (out/'config.json').write_text(json.dumps((p or parameters())|{k:v for k,v in info.items() if k not in ['arm_parameters','arm_layout','roller_parameters','linear_contacts']},indent=2))
     print('Exported',len(parts),'parts and',len(manifest),'prints',flush=True)
 
 if __name__=='__main__':

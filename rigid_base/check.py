@@ -5,6 +5,9 @@ from shapely.geometry import Polygon,Point
 from shapely.affinity import rotate,translate
 from .model import build,parameters,profiles,ROOT,cyl,annulus,box,overlap,V
 
+def ring_name(parts):
+    return next(a['name'] for a in parts if a['name'].startswith('Internal_') and a['name'].endswith('T_ring'))
+
 def contacts(parts,info):
     allowed={frozenset(q['parts']):q['reason'] for q in info['linear_contacts']}
     def add(a,b,why):allowed[frozenset([a,b])]=why
@@ -12,7 +15,7 @@ def contacts(parts,info):
     for angle in [45,135,225,315]:add('Rigid_fixed_base',f'625ZZ_support_roller_{angle}','5.1 mm integral axle / 5 mm bearing press fit')
     add('Solid_12T_module1_pinion','688ZZ_pinion_bearing','8.05 mm printed journal / 8 mm bore press fit')
     add('Solid_12T_module1_pinion','M3x4_pinion_set_screw','M3 receiving pilot')
-    add('Solid_12T_module1_pinion','Internal_264T_ring','Separately checked over one complete pitch in exact extruded polygon geometry')
+    add('Solid_12T_module1_pinion',ring_name(parts),'Separately checked over one complete pitch in exact extruded polygon geometry')
     add('Controller_component_KEEPOUT','USB_cable_KEEPOUT','Overlapping nonphysical controller envelopes')
     for i in range(9):add('Rigid_rotating_deck',f'M4_deck_insert_{i}','Heat-set insert displaces its undersize printed pilot')
     add('Rigid_rotating_deck','M4_rear_strut_deck_insert','Heat-set insert displaces its undersize printed pilot')
@@ -23,8 +26,8 @@ def contacts(parts,info):
     for i in range(3):add('Rigid_fixed_base',f'M3x8_pinion_cap_{i}','M3 tapped receiving pilot')
     return allowed
 
-def main():
-    p=parameters();out=ROOT/'output/rigid-base';out.mkdir(exist_ok=True);parts,info=build(p);by={a['name']:a for a in parts}
+def main(p=None,out=None,assembly=None):
+    p=p or parameters();out=out or ROOT/'output/rigid-base';out.mkdir(exist_ok=True);parts,info=assembly or build(p);by={a['name']:a for a in parts}
     pin,inner=profiles(p);pin=Polygon(pin);inside=Polygon(inner);assert pin.is_valid and inside.is_valid
     ring=Point(0,0).buffer(p['ring_outer_radius_mm']-6,quad_segs=512).difference(inside);gear=[]
     for i in range(65):
@@ -62,7 +65,7 @@ def main():
         if failures:break
     report=dict(passed=not failures,gear_samples=gear,collision_pair_checks=checks,collisions=failures,full_step_deg=1.8/info['ratio'],sixteenth_step_deg=1.8/(16*info['ratio']),nominal_tip_increment_at_250_mm=250*math.radians(1.8/(16*info['ratio'])),physical_vibration_verified=False,physical_accuracy_verified=False,exceptions=[dict(parts=sorted(k),reason=v) for k,v in allowed.items()],source_sha256={n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in ['rigid_base/model.py','rigid_base/front_frame.py','rigid_base/frame_struts.py','rigid_base/check.py','rigid_base/parameters.json','model.py','rotary_base/core.py','rotary_base/parameters.json','direct_mount.py','leadscrew_actuator.py']})
     (out/'validation.json').write_text(json.dumps(report,indent=2));assert report['passed'],failures
-    s=by['Boxed_Z_support' if 'Boxed_Z_support' in by else 'Cylindrical_Z_support']['shape'];assert abs(s.BoundingBox().ymin+(84 if 'Boxed_Z_support' in by else 148))<1e-5 and len(s.Solids())==1
+    s=by['Boxed_Z_support' if 'Boxed_Z_support' in by else 'Cylindrical_Z_support']['shape'];assert abs(s.BoundingBox().ymin+(84 if 'Boxed_Z_support' in by else p['deck_radius_mm']))<1e-5 and len(s.Solids())==1
     for x,y in p['support_mounts_mm']:
         assert [-x,y] in p['support_mounts_mm']
         assert overlap(cyl(2.79,14,(x,y,43.2)),by['Rigid_rotating_deck']['shape'])<1e-6

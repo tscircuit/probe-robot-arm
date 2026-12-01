@@ -24,7 +24,7 @@ async function download(){const event=page.waitForEvent('download');await page.l
 try{
  await page.goto('http://127.0.0.1:4051/');await page.waitForFunction(()=>window.probeViewer);
  if((await page.evaluate(()=>window.probeViewer.state.playing)))await page.locator('#play').click();
- assert.equal(await page.locator('.page-nav a').count(),2);assert.equal(await page.locator('.page-nav [aria-current=page]').textContent(),'Assembly');
+ assert.equal(await page.locator('.page-nav a').count(),5);assert.equal(await page.locator('.page-nav [aria-current=page]').textContent(),'Assembly');
  const printed=await page.evaluate(()=>window.probeViewer.modules[0].meshes.filter(m=>m.userData.printed).map(m=>m.userData.name));
  for(const name of printed)assert.equal((await page.request.get('http://127.0.0.1:4051/downloads/parts/'+encodeURIComponent(name)+'.stl')).status(),200);
  const name='R_Adjustable_six-bearing_base';await clickPart(name);const assembled=await download();assert.deepEqual(assembled.bytes,await fs.readFile('output/prototype-parts/'+name+'.stl'));

@@ -1,20 +1,34 @@
 import http from 'node:http';import fs from 'node:fs/promises';import path from 'node:path';import assert from 'node:assert/strict';
-const cage=process.argv.includes('--cage'),variant=cage?'rigid-base2':'rigid-base';
+const compact = process.argv.includes('--compact');
+const cage = compact || process.argv.includes('--cage');
+const variant = compact ? 'rigid-base3' : cage ? 'rigid-base2' : 'rigid-base';
+const title = compact ? 'Rigid Base 3' : cage ? 'Rigid Base 2' : 'Rigid base';
+const ring = compact ? 'Internal_216T_ring' : 'Internal_264T_ring';
+const ratio = compact ? 18 : 22;
+const pinionCenter = compact ? 102 : 126;
 const {chromium}=await import('./.qa/node_modules/playwright/index.mjs');const root=path.resolve('site/dist');
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://local'),file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':decodeURIComponent(url.pathname)));if(!file.startsWith(root+path.sep))throw Error();const data=await fs.readFile(file);res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'})[path.extname(file)]||'application/octet-stream');res.end(data);}catch{res.writeHead(404);res.end();}});await new Promise(r=>server.listen(4063,'127.0.0.1',r));
-const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p=await browser.newPage({viewport:{width:1400,height:1000},deviceScaleFactor:1});const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('favicon.ico'))errors.push(r.status()+' '+r.url());});const checks=[];
 async function slide(id,n){await p.locator('#'+id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('input'));},String(n));}
 try{
- await p.goto('http://127.0.0.1:4063/'+variant+'.html');await p.waitForFunction(()=>window.rigidViewer,{timeout:120000});
+ await p.goto('http://127.0.0.1:4063/'+variant+'.html');await p.waitForFunction(()=>window.rigidViewer,undefined,{timeout:120000});
  for(const name of (cage?['Cylindrical_Z_support','Braced_test_stand']:['Rigid_fixed_base','Boxed_Z_support','Braced_test_stand','Front_Z_frame','Center_rear_strut'])){await p.evaluate(name=>{for(const m of rigidViewer.meshes)m.visible=m.name===name;rigidViewer.fit();},name);await p.waitForTimeout(250);await p.screenshot({path:'output/'+variant+'-'+name+'.png'});}await p.evaluate(()=>{rigidViewer.pose();rigidViewer.menu.refreshVisibility();rigidViewer.fit();});
- assert.equal(await p.locator('.page-nav a').count(),4);assert.equal(await p.locator('[aria-current=page]').innerText(),cage?'Rigid Base 2':'Rigid base');checks.push('Four page links and active variant');
- assert.ok(await p.evaluate(()=>rigidViewer.meshes.some(m=>m.name==='Internal_264T_ring')&&!rigidViewer.meshes.some(m=>m.name==='Internal_192T_ring'||m.name.startsWith('Backbone_'))));checks.push('264T ring loaded; removed hollow support absent');
+ assert.equal(await p.locator('.page-nav a').count(),5);assert.equal(await p.locator('[aria-current=page]').innerText(),title);checks.push('Five page links and active variant');
+ assert.deepEqual(await p.evaluate(()=>rigidViewer.meshes.filter(m=>/^Internal_.*T_ring$/.test(m.name)).map(m=>m.name)),[ring]);
+ checks.push('Correct internal ring loaded');
+ if(compact){
+   for(const name of [ring,'Rigid_rotating_deck']){
+     const span=await p.evaluate(n=>{const g=rigidViewer.meshes.find(m=>m.name===n).geometry;g.computeBoundingBox();return ['x','y'].map(axis=>g.boundingBox.max[axis]-g.boundingBox.min[axis]);},name);
+     assert.ok(span.every(value=>value<=244.0001 && value>=244-2*.18),name);
+   }
+   assert.equal(await p.locator('a:has-text("P2S project")').count(),1);
+ }
  if(cage){assert.ok(await p.evaluate(()=>rigidViewer.meshes.some(m=>m.name==='Cylindrical_Z_support')&&!rigidViewer.meshes.some(m=>/strut|front_frame/i.test(m.name))));}else{ assert.equal(await p.evaluate(()=>rigidViewer.meshes.filter(m=>m.name==='Front_Z_frame').length),1);assert.equal(await p.evaluate(()=>rigidViewer.meshes.filter(m=>/^Printed_(front|rear)_brace/.test(m.name)).length),0);assert.ok(await p.evaluate(()=>['Center_front_strut','Center_rear_strut'].every(n=>rigidViewer.meshes.some(m=>m.name===n))&&!rigidViewer.meshes.some(m=>m.name.startsWith('Front_frame_strut_'))));}assert.ok(await p.evaluate(()=>{const p=rigidViewer.meshes.filter(m=>m.userData.printed&&!/^(Z_|R_)/.test(m.name));const a=rigidViewer.meshes.filter(m=>/^(Z_|R_)/.test(m.name)&&m.userData.printed);return new Set(p.map(m=>m.material.color.getHex())).size===p.length&&new Set(a.filter(m=>m.name.startsWith('Z_')).map(m=>m.material.color.getHex())).size===1&&new Set(a.filter(m=>m.name.startsWith('R_')).map(m=>m.material.color.getHex())).size===1&&new Set(a.map(m=>m.material.color.getHex())).size===2;}));checks.push(cage?'One cylindrical support, no separate struts/frame; different Z and radial colors':'Centered struts and front frame retained; different Z and radial colors');
- await slide('angle',15);let angles=await p.evaluate(()=>[rigidViewer.rotor.rotation.z,rigidViewer.pinion.rotation.z]);assert.ok(Math.abs(angles[1]/angles[0]-22)<1e-10);checks.push('22:1 angular transform with fixed pinion centre');
+ await slide('angle',15);let angles=await p.evaluate(()=>[rigidViewer.rotor.rotation.z,rigidViewer.pinion.rotation.z]);assert.ok(Math.abs(angles[1]/angles[0]-ratio)<1e-10);checks.push(ratio+':1 angular transform with fixed pinion centre');
  await p.locator('#play').click();await p.waitForTimeout(400);const a=await p.locator('#angle').inputValue();await p.waitForTimeout(400);assert.notEqual(await p.locator('#angle').inputValue(),a);await p.locator('#play').click();checks.push('Base rotation animation');
  const stages=JSON.parse(await fs.readFile('output/'+variant+'/explosion.json','utf8'));
- for(const progress of [0,10,35,50,75,100]){await slide('explode',progress);assert.equal(await p.locator('#play').isDisabled(),progress>0);const result=await p.evaluate(({stages,progress})=>{const offsets=new Map(rigidViewer.meshes.map(m=>[m.name,[0,0,0]]));for(let i=0;i<stages.length;i++){let t=Math.min(1,Math.max(0,progress/100*stages.length-i));t=t*t*(3-2*t);for(const n of stages[i].parts)stages[i].delta.forEach((d,k)=>offsets.get(n)[k]+=d*t);}return rigidViewer.meshes.every(m=>m.position.toArray().every((v,k)=>Math.abs(v-offsets.get(m.name)[k]+(m.userData.group==='pinion'&&k===0?126:0))<1e-7));},{stages,progress});assert.ok(result);if(progress)assert.equal(await p.evaluate(()=>rigidViewer.rotor.rotation.z),0);}
+ for(const progress of [0,10,35,50,75,100]){await slide('explode',progress);assert.equal(await p.locator('#play').isDisabled(),progress>0);const result=await p.evaluate(({stages,progress,pinionCenter})=>{const offsets=new Map(rigidViewer.meshes.map(m=>[m.name,[0,0,0]]));for(let i=0;i<stages.length;i++){let t=Math.min(1,Math.max(0,progress/100*stages.length-i));t=t*t*(3-2*t);for(const n of stages[i].parts)stages[i].delta.forEach((d,k)=>offsets.get(n)[k]+=d*t);}return rigidViewer.meshes.every(m=>m.position.toArray().every((v,k)=>Math.abs(v-offsets.get(m.name)[k]+(m.userData.group==='pinion'&&k===0?pinionCenter:0))<1e-7));},{stages,progress,pinionCenter});assert.ok(result);if(progress)assert.equal(await p.evaluate(()=>rigidViewer.rotor.rotation.z),0);}
  checks.push('Exact checked explosion offsets at six progress positions; motion disabled and reset');
  await p.locator('#fit').click();await p.screenshot({path:'output/'+variant+'-exploded.png'});await p.locator('#assembled').click();await p.screenshot({path:'output/'+variant+'-full.png'});
  const frontCamera=await p.evaluate(()=>rigidViewer.camera.position.toArray());await p.evaluate(()=>{const v=rigidViewer;v.camera.position.y=2*v.controls.target.y-v.camera.position.y;v.controls.update();});await p.waitForTimeout(250);await p.screenshot({path:'output/'+variant+'-rear.png'});await p.evaluate(pos=>{rigidViewer.camera.position.fromArray(pos);rigidViewer.controls.update();},frontCamera);
@@ -29,6 +43,12 @@ try{
  const before=await p.evaluate(()=>({target:rigidViewer.controls.target.toArray(),distance:rigidViewer.camera.position.distanceTo(rigidViewer.controls.target)}));await p.mouse.move(x,y);await p.mouse.down({button:'middle'});await p.mouse.move(x+50,y+25,{steps:8});await p.mouse.up({button:'middle'});await p.waitForTimeout(700);await p.evaluate(()=>{for(let i=0;i<500;i++)rigidViewer.controls.update();});const after=await p.evaluate(()=>({target:rigidViewer.controls.target.toArray(),distance:rigidViewer.camera.position.distanceTo(rigidViewer.controls.target)}));assert.notDeepEqual(before.target,after.target);assert.ok(Math.abs(before.distance-after.distance)<.001);
  await p.mouse.move(x,y);await p.mouse.down({button:'right'});await p.mouse.move(x+40,y+20,{steps:8});await p.mouse.up({button:'right'});await p.keyboard.press('Escape');await p.waitForTimeout(300);assert.ok((await p.evaluate(()=>rigidViewer.controls.target.toArray())).every((v,i)=>Math.abs(v-after.target[i])<.001));checks.push('Middle drag pans at fixed distance; right drag does not pan; hidden edges toggle works');
  await p.locator('#assembled').click();await p.setViewportSize({width:390,height:844});await p.waitForTimeout(400);await p.locator('#fit').click();assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.screenshot({path:'output/'+variant+'-mobile.png'});checks.push('Mobile layout has no horizontal overflow');
- if(!process.argv.includes('--skip-packaged-downloads'))for(const url of ['downloads/'+variant+'/print-kit.zip','downloads/'+variant+'/rigid-arm-step.zip','downloads/'+variant+'/validation.json','downloads/'+variant+'/explosion-validation.json','downloads/'+variant+'/print-validation.json'])assert.ok((await p.request.get('http://127.0.0.1:4063/'+url)).ok(),url);
+ if(!process.argv.includes('--skip-packaged-downloads')){
+   for(const name of ['validation.json','explosion-validation.json','print-validation.json']){
+     assert.ok((await p.request.get('http://127.0.0.1:4063/downloads/'+variant+'/'+name)).ok(),name);
+   }
+   const links=await p.locator('a[download]').evaluateAll(anchors=>anchors.map(a=>a.href));
+   for(const link of links)assert.ok((await p.request.get(link)).ok(),link);
+ }
  assert.deepEqual(errors,[]);await fs.writeFile('output/'+variant+'/viewer-validation.json',JSON.stringify({passed:true,checks,errors,packaged_downloads_checked:!process.argv.includes('--skip-packaged-downloads')},null,2));console.log(checks.join('\n'));
 }finally{await browser.close();await new Promise(r=>server.close(r));}

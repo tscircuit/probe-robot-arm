@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-assets="downloads/rigid-base3/" data-mesh-loader="./rigid-base3-mesh.js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rigid Base 3 · Flying probe</title>
+  <link rel="stylesheet" href="rigid-base.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+</head>
+<body>
+  <nav class="page-nav" aria-label="Pages">
+    <a href="./">Assembly</a><a href="base-test.html">Base test</a><a href="rigid-base.html">Rigid base</a>
+    <a href="rigid-base2.html">Rigid Base 2</a><a href="rigid-base3.html" aria-current="page">Rigid Base 3</a>
+  </nav>
+  <header>
+    <div><h1>Rigid Base 3</h1><p>244 mm ring and deck · 216 / 12 teeth · 18:1 reduction</p></div>
+    <nav aria-label="Model controls">
+      <button id="fit">Fit</button><button id="assembled">Assembled</button>
+      <a class="button primary" href="https://github.com/tscircuit/probe-robot-arm/releases/download/rigid-base3-v1/rigid-base3-ring-and-deck.zip" download>Ring &amp; deck STLs</a>
+    </nav>
+  </header>
+  <main id="viewport" aria-label="Interactive Rigid Base 3 assembly">
+    <div id="loading" role="status">Loading CAD…</div>
+    <div id="hint">Left drag orbits · middle drag pans · wheel zooms · right-click for part options</div>
+  </main>
+  <section class="panel" aria-label="Assembly controls">
+    <div class="row"><label for="explode">Explode modules</label><output id="explodeValue">0%</output><input id="explode" type="range" min="0" max="100" step=".05" value="0"></div>
+    <div id="stage">Assembled</div>
+    <div class="row"><button id="play" aria-pressed="false">Animate rotation</button><label for="angle">Rotation</label><input id="angle" type="range" min="-30" max="30" step=".1" value="0"><output id="angleValue">0°</output></div>
+    <div class="options">
+      <label><input id="arm" type="checkbox" checked> Full arm</label><label><input id="hardware" type="checkbox" checked> Hardware</label><label><input id="keepouts" type="checkbox"> Controller envelopes</label>
+      <a href="https://github.com/tscircuit/probe-robot-arm/releases/download/rigid-base3-v1/rigid-base3-p2s.3mf" download>P2S project</a>
+      <a href="https://github.com/tscircuit/probe-robot-arm/releases/download/rigid-base3-v1/rigid-base3-print-kit.zip" download>Full print kit</a>
+      <a href="https://github.com/tscircuit/probe-robot-arm/releases/download/rigid-base3-v1/rigid-base3-step.zip" download>STEP</a>
+      <a href="https://github.com/tscircuit/probe-robot-arm/tree/rigid-base3-v1/rigid_base3">Source &amp; guide</a>
+    </div>
+  </section>
+  <footer>
+    <span>Prototype · physical testing pending</span>
+    <details><summary>Printing &amp; checks</summary><div>
+      <p>Print the ring and deck flat, at 100% scale, one per P2S plate. Each part is 244 mm across, leaving 6 mm per edge on the 256 mm bed. The ring is 24.2 mm tall and the deck is 12 mm tall.</p>
+      <p>Both STLs were sliced with a 0.4 mm nozzle, a 0.20 mm layer height, PETG and a 3 mm outer brim. The fixed base and stand also have 244 mm footprints. The one-piece cage is 324 mm tall and requires a taller printer.</p>
+      <p>The pinion axis is 102 mm from the spindle. The fixed base moves the motor and four rollers inward. The six ring bolts and ten cage feet use the compact deck pattern.</p>
+      <a href="downloads/rigid-base3/p2s-fit.json">STL dimensions</a> · <a href="downloads/rigid-base3/p2s-slice.json">P2S slices</a> · <a href="downloads/rigid-base3/validation.json">Gear and travel checks</a> · <a href="downloads/rigid-base3/print-validation.json">Rotation and print checks</a> · <a href="downloads/rigid-base3/explosion-validation.json">Explosion checks</a>
+    </div></details>
+  </footer>
+  <script type="module" src="rigid-base.js"></script>
+</body>
+</html>

@@ -2,12 +2,12 @@
 import itertools,json,math,hashlib
 import trimesh
 from .model import build,parameters,ROOT,cyl,annulus,box,overlap
-from .check import contacts
+from .check import contacts,ring_name
 from rotary_base import core
 from .envelopes import ring_envelope
 
-def main():
-    parts,info=build();by={a['name']:a for a in parts};out=ROOT/'output/rigid-base';allowed=contacts(parts,info)
+def main(p=None,out=None,assembly=None):
+    p=p or parameters();parts,info=assembly or build();by={a['name']:a for a in parts};out=out or ROOT/'output/rigid-base';allowed=contacts(parts,info)
     # Reuse the original spindle and integral-axle fit assertions with canonical names.
     adapted=[]
     for a in parts:
@@ -18,16 +18,16 @@ def main():
     roller_fit=core.roller_fit_checks(adapted,info['roller_parameters'])
     s=by['Solid_12T_module1_pinion']['shape'].intersect(by['688ZZ_pinion_bearing']['shape']);shell=annulus(4.025,4,5,17).translate((info['center_mm'],0,0));assert s.cut(shell).Volume()<1e-6
     assert abs(s.Volume()-math.pi*(4.025**2-4**2)*5)<1e-5
-    envelope=ring_envelope();envelope_checks=[]
-    assert by['Internal_264T_ring']['shape'].cut(envelope).Volume()<1e-5
+    ring=ring_name(parts);envelope=ring_envelope(p);envelope_checks=[]
+    assert by[ring]['shape'].cut(envelope).Volume()<1e-5
     for a in parts:
         if a['group']!='fixed':continue
         vol=overlap(envelope,a['shape']);assert vol<1e-6,(a['name'],vol)
-        allowed[frozenset(['Internal_264T_ring',a['name']])]='Continuous full-revolution ring envelope clearance'
+        allowed[frozenset([ring,a['name']])]='Continuous full-revolution ring envelope clearance'
         envelope_checks.append(dict(part=a['name'],overlap_mm3=vol))
     # Ring fasteners sweep circles too. Check a conservative continuous envelope,
     # including flat button heads, rather than relying on angular samples alone.
-    p=parameters();r=p['ring_bolt_radius_mm']
+    r=p['ring_bolt_radius_mm']
     screw_orbit=annulus(r+2.85,r-2.85,1.65,22.35).fuse(annulus(r+1.45,r-1.45,40,24))
     nut_orbit=annulus(r+3.5,r-3.5,2.9,56.2)
     deck_orbit=annulus(p['deck_radius_mm'],14.6,8,48.2).fuse(annulus(p['deck_radius_mm']-2,57,12,44.2))
