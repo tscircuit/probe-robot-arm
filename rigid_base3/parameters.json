@@ -12,5 +12,6 @@
   ],
   "strut_bolt_radius_mm": 112,
   "cage_flange_overhang_mm": 3,
+  "cage_self_supporting_rear": true,
   "cage_only": true
 }

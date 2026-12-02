@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 
+import cadquery as cq
 import numpy as np
 import trimesh
 
@@ -40,6 +41,16 @@ def fit(p, assembly):
         assert annulus(3.5, 2.21, .2, dt + 5.8).translate((x, y, 0)).cut(cage).Volume() < 1e-5
         assert annulus(4.5, 2.81, 6, dt - 6.3).translate((x, y, 0)).cut(deck).Volume() < 1e-5
 
+    # Each roof clears a round M3 shank and leaves a continuous bearing land on the grid face.
+    actuator = info['arm_layout']['z_actuator']
+    origin_z = info['arm_parameters']['z_origin'] + info['arm_z_shift_mm']
+    centers = [(-b, origin_z - a) for a in actuator['grid_x'] for b in actuator['grid_y']]
+    bores = [cyl(1.7, 6, (x, -48, z), (0, 1, 0)) for x, z in centers]
+    land = annulus(2.75, 2.42, .2, 0).rotate((0, 0, 0), (1, 0, 0), 90)
+    lands = [land.translate((x, -42, z)) for x, z in centers]
+    assert overlap(cage, cq.Compound.makeCompound(bores)) < 1e-5
+    assert cq.Compound.makeCompound(lands).cut(cage).Volume() < 1e-5
+
     # Sweep both linear carriages across their complete travel against the smaller cage.
     swept = []
     for part in parts:
@@ -72,6 +83,7 @@ def fit(p, assembly):
                             sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
     report = dict(passed=True, printer='Bambu Lab P2S', bed_mm=[256, 256], scale=1,
                   separate_plates=True, ring_bolt_seats=6, cage_bolt_seats=len(feet),
+                  cage_grid_bores=len(bores), cage_grid_bore_diameter_mm=3.4,
                   continuous_cage_sweeps=swept, parts=results, physical_print_tested=False)
     (OUT / 'p2s-fit.json').write_text(json.dumps(report, indent=2))
     print('Verified the P2S footprints, six ring bolts, ten cage feet and full linear travel.')

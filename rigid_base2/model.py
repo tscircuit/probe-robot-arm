@@ -7,6 +7,7 @@ def cage(p,lay):
     dt=p['deck_top_mm'];bottom=dt+6;top=lay['z_origin']+9;grid_bottom=lay['z_origin']-145
     radius=p['deck_radius_mm'];inner=radius-5;scale=radius/148
     flange=p.get('cage_flange_overhang_mm',7)
+    supported_rear=p.get('cage_self_supporting_rear',False)
     s=annulus(radius,inner,top-bottom,bottom)
     def peaked_window(radial_start,depth,half_width,lo,hi,angle):
         w=half_width
@@ -22,17 +23,32 @@ def cage(p,lay):
     for angle in [0,180]:s=s.cut(peaked_window(radius-53,75,90*scale,76,364,angle))
     foot=parent.linked_foot(p,dt,6).fuse(annulus(radius,radius-16,6,dt),box(206,20,6,(0,-45,dt+3)))
     plate=box(206,6,top-grid_bottom,(0,-45,(top+grid_bottom)/2))
-    uprights=[box(12,6,grid_bottom-bottom,(x,-45,(bottom+grid_bottom)/2)) for x in [-96,96]]
+    # On the compact grid, carry its outermost millimetre down to the foot.
+    post_width=13 if supported_rear else 12
+    uprights=[box(post_width,6,grid_bottom-bottom,(sign*(90+post_width/2),-45,(bottom+grid_bottom)/2))
+              for sign in [-1,1]]
     for sign in [-1,1]:
         uprights.append(cq.Workplane('XZ',origin=(0,-42,0)).polyline([(0,grid_bottom),(sign*102,grid_bottom-102),(sign*102,grid_bottom)]).close().extrude(6).val())
-    # Broad full-height shear webs join the grid directly to the rear columns.
-    # Windows leave 12 mm flanges and 45-degree roofs, without a floating shelf.
+    # Aim the compact cage's webs at the solid posts between the rear windows.
+    web_angle=math.atan2(24,92)
+    window_back=82
+    if supported_rear:
+        anchor=math.radians(15)  # Halfway between adjacent 30-degree window centers.
+        dx=62-radius*math.sin(anchor)
+        dy=radius*math.cos(anchor)-48
+        web_angle=math.atan2(dx,dy)
+        window_back=math.hypot(dx,dy)-12
+    window_front=12
+    half_span=(window_back-window_front)/2
+    peak_y=-(window_back+window_front)/2
     for sign in [-1,1]:
-        angle=-sign*math.degrees(math.atan2(24,92))
+        angle=-sign*math.degrees(web_angle)
         def place(part):return part.rotate((0,0,0),(0,0,1),angle).translate((sign*62,-48,0))
         web=box(6,102,top-bottom,(0,-49,(top+bottom)/2))
         for lo,hi in [(82,204),(244,360)]:
-            web=web.cut(cq.Workplane('YZ',origin=(-4,0,0)).polyline([(-82,lo),(-12,lo),(-12,hi-35),(-47,hi),(-82,hi-35)]).close().extrude(8).val())
+            opening=[(-window_back,lo),(-window_front,lo),(-window_front,hi-half_span),
+                     (peak_y,hi),(-window_back,hi-half_span)]
+            web=web.cut(cq.Workplane('YZ',origin=(-4,0,0)).polyline(opening).close().extrude(8).val())
         uprights.append(place(web).intersect(cyl(radius,top-bottom,(0,0,bottom))))
         foot=foot.fuse(place(box(16,102,6,(0,-49,dt+3))).intersect(cyl(radius,6,(0,0,dt))))
     # Transverse rear diaphragm transfers lateral shear between both rear webs
@@ -47,8 +63,19 @@ def cage(p,lay):
     uprights.append(rear.intersect(cyl(radius,top-bottom,(0,0,bottom))))
     foot=foot.fuse(box(220,16,6,(0,rear_y,dt+3)).intersect(cyl(radius,6,(0,0,dt))))
     s=union([s,foot,plate]+uprights)
+    bore_radius=1.7
+    tangent=bore_radius/math.sqrt(2)
     for a in lay['z_actuator']['grid_x']:
-        for b in lay['z_actuator']['grid_y']:s=s.cut(cyl(1.7,8,(-b,-49,lay['z_origin']-a),(0,1,0)))
+        for b in lay['z_actuator']['grid_y']:
+            z=lay['z_origin']-a
+            if supported_rear:
+                # A 45-degree roof tangent to the clearance circle preserves the full M3 bore.
+                bore=(cq.Workplane('XZ',origin=(-b,-41,z)).moveTo(-tangent,tangent)
+                      .threePointArc((0,-bore_radius),(tangent,tangent)).lineTo(0,2*tangent)
+                      .close().extrude(8).val())
+            else:
+                bore=cyl(bore_radius,8,(-b,-49,z),(0,1,0))
+            s=s.cut(bore)
     for x,y in p['support_mounts_mm']+[[0,-p['strut_bolt_radius_mm']]]:
         s=s.cut(cyl(2.2,8,(x,y,dt-1)),cyl(4.1,30,(x,y,dt+6)))
     for i in range(6):
