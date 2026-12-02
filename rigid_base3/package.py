@@ -10,12 +10,13 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import numpy as np
 
 from .model import OUT, ROOT
+from .slice_cage import PROJECT as CAGE_PROJECT
 
-RELEASE = 'https://github.com/tscircuit/probe-robot-arm/releases/download/rigid-base3-v1/'
+RELEASE = 'https://github.com/tscircuit/probe-robot-arm/releases/download/rigid-base3-v2/'
 REDESIGNED = {'Internal_216T_ring', 'Rigid_rotating_deck', 'Rigid_fixed_base',
               'Braced_test_stand', 'Pinion_bearing_cap', 'Cylindrical_Z_support'}
 REPORTS = ('validation.json', 'print-validation.json', 'explosion-validation.json',
-           'p2s-fit.json', 'p2s-slice.json')
+           'p2s-fit.json', 'p2s-slice.json', 'cage-slice.json')
 
 
 def read_json(file):
@@ -92,6 +93,15 @@ def package(web):
         assert rows[plate['part']]['sha256'] == plate['stl_sha256']
     project = OUT / 'p2s-slices/rigid-base3-p2s.3mf'
     assert digest(project) == slices['project_sha256']
+    shutil.copyfile(project, release / project.name)
+    cage_slices = read_json(OUT / 'cage-slice.json')['slices']
+    assert {s['support_type'] for s in cage_slices} == {'tree(auto)', 'normal(auto)'}
+    for result in cage_slices:
+        assert result['stl_sha256'] == rows['Cylindrical_Z_support']['sha256']
+        assert result['support_extrusion_moves'] == result['support_time_s'] == 0
+    project = OUT / 'cage-slices/tree' / CAGE_PROJECT
+    tree = next(s for s in cage_slices if s['support_type'] == 'tree(auto)')
+    assert digest(project) == tree['project_sha256']
     shutil.copyfile(project, release / project.name)
 
     viewer_mesh(web, dest / 'mesh.json.gz')
